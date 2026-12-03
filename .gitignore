@@ -10,5 +10,4 @@
 
 .DS_Store
 
-/e2engine/config.yml
-/e2engine/e2engine.sqlite
+/.demo-data.*/

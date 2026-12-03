@@ -48,7 +48,7 @@ For a successful payment, all three downstream services are called. Rejected pay
 
 ## E2Engine environment
 
-The demo environment is defined in `e2engine/payment-demo.env.yml`.
+The demo environment is defined in `.e2engine/payment-demo.env.yml`.
 
 It demonstrates three service configurations:
 
@@ -89,7 +89,7 @@ The repository contains three tests.
 ✓ HTTP response = 422
 ```
 
-All three tests are tagged `smoke` and selected by `e2engine/smoke.ts.yml`.
+All three tests are tagged `smoke` and selected by `.e2engine/smoke.ts.yml`.
 
 ## Run the demo
 
@@ -98,7 +98,23 @@ The repository demonstrates two ways of running the same E2Engine environment, t
 - **CLI demo** — runs the application services locally and executes the tests using an installed E2Engine CLI.
 - **CI/Docker demo** — runs the application services in Docker and executes the tests using the published E2Engine container image.
 
-Both scenarios create the same environment, three tests, and `smoke` test suite. They differ only in how the application services and E2Engine are executed and addressed.
+Both scenarios load the same specs from `.e2engine/` and keep runtime state in a separate private temporary directory.
+
+### One set of specs, two networks
+
+The tests call `http://payment-api:8080/payments`, and the environment routes the real Account service to `account:50051`. These names resolve directly on the Docker network. When the services run locally, the CLI demo maps them to the host with the repeatable `--host` flag:
+
+```bash
+e2engine run --host payment-api=localhost --host account=localhost ts smoke payment-demo
+```
+
+`--host` changes outgoing addresses for that run, so the environment and test specs need no local copies. In Docker, the Payment API reaches E2Engine's Fraud, Account, and Notification listeners from another container. The Docker demo binds those listeners to the container's network interface:
+
+```bash
+e2engine run --listen-interface 0.0.0.0 ts smoke payment-demo
+```
+
+CLI v0.3.0 introduced both flags. The local run uses the default loopback listener; the Docker script uses the published v0.3.1 image, which includes the `--listen-interface` fix.
 
 ### CLI demo
 
@@ -124,7 +140,7 @@ The CLI demo:
 4. creates the three tests;
 5. creates the `smoke` test suite;
 6. executes and verifies the suite using the installed E2Engine CLI;
-7. cleans up the demo processes and local E2Engine state.
+7. cleans up the demo processes and its private temporary E2Engine state.
 
 ### CI/Docker demo
 
@@ -144,7 +160,7 @@ The CI/Docker demo:
 4. creates the E2Engine environment;
 5. creates the three tests and the `smoke` test suite;
 6. executes and verifies the suite using the E2Engine container;
-7. cleans up the containers, Docker network, generated binaries, and E2Engine state.
+7. cleans up the containers, Docker network, generated binaries, and private temporary E2Engine state.
 
 The repository also contains a manually triggered GitHub Actions workflow that runs the CI/Docker demo, providing an example of using E2Engine in CI.
 
@@ -166,23 +182,19 @@ demo/
 ├── payment-api/        # HTTP system under test
 ├── proto/              # protobuf definitions used by the demo application
 ├── gen/                # generated Go protobuf code
-├── e2engine/           # E2Engine environment, test, and testsuite specs
+├── .e2engine/          # E2Engine environment, test, and testsuite specs
 ├── scripts/            # local CLI and CI/Docker demo scripts
 ├── Makefile
 └── README.md
 ```
 
-## E2Engine
+## Links
 
-This repository is part of E2Engine.
-
-- [core](https://github.com/e2engine/core) — core domain model, execution logic, and public APIs
-- [repository](https://github.com/e2engine/repository) — persistence implementations
-- [runner-local](https://github.com/e2engine/runner-local) — local test execution
-- [cli](https://github.com/e2engine/cli) — command-line interface
-- [tests](https://github.com/e2engine/tests) — end-to-end tests for E2Engine
-- [demo](https://github.com/e2engine/demo) — executable demonstration system and E2Engine usage examples
-- [instrumentation-go](https://github.com/e2engine/instrumentation-go) — Go instrumentation library for E2Engine
+- [E2Engine website](https://e2engine.dev)
+- [E2Engine documentation](https://e2engine.dev/docs)
+- [E2Engine CLI documentation](https://e2engine.dev/docs/using-e2engine/cli/)
+- [Detailed demo description](https://e2engine.dev/demo/)
+- [E2Engine on GitHub](https://github.com/e2engine)
 
 ## License
 

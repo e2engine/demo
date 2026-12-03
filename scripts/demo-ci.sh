@@ -5,9 +5,10 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 NETWORK="e2engine-network"
-DATA_DIR="${ROOT_DIR}/.e2engine"
+SPEC_DIR="${ROOT_DIR}/.e2engine"
+DATA_DIR="$(mktemp -d "${ROOT_DIR}/.demo-data.XXXXXX")"
 
-E2ENGINE_VERSION="${E2ENGINE_VERSION:-0.2.0}"
+E2ENGINE_VERSION="${E2ENGINE_VERSION:-0.3.1}"
 E2ENGINE_IMAGE="ghcr.io/e2engine/cli:${E2ENGINE_VERSION}"
 
 ACCOUNT_BIN="${ROOT_DIR}/account/bin/account"
@@ -97,15 +98,13 @@ docker run \
     "${PAYMENT_API_IMAGE}" \
     >/dev/null
 
-mkdir -p "${DATA_DIR}"
-
 run_e2engine() {
     docker run \
         --rm \
         --name e2engine \
         --network "${NETWORK}" \
         -v "${DATA_DIR}:/data" \
-        -v "${ROOT_DIR}/e2engine:/specs:ro" \
+        -v "${SPEC_DIR}:/specs:ro" \
         -v "${ROOT_DIR}/proto:/proto:ro" \
         -e E2ENGINE_DATA_DIR=/data \
         "${E2ENGINE_IMAGE}" \
@@ -114,13 +113,13 @@ run_e2engine() {
 
 echo "Creating E2Engine environment..."
 
-run_e2engine create env /specs/payment-demo.docker.env.yml
+run_e2engine create env /specs/payment-demo.env.yml
 
 echo "Creating E2Engine tests..."
 
-run_e2engine create test /specs/successful-payment.docker.test.yml
-run_e2engine create test /specs/account-rejection.docker.test.yml
-run_e2engine create test /specs/fraud-rejection.docker.test.yml
+run_e2engine create test /specs/successful-payment.test.yml
+run_e2engine create test /specs/account-rejection.test.yml
+run_e2engine create test /specs/fraud-rejection.test.yml
 
 echo "Creating E2Engine test suite..."
 
@@ -128,11 +127,13 @@ run_e2engine create ts /specs/smoke.ts.yml
 
 echo "Running test suite..."
 
-tid=$(run_e2engine run ts smoke payment-demo -q)
+tid=$(run_e2engine run --listen-interface 0.0.0.0 ts smoke payment-demo -q)
 
 if ! run_e2engine check tse "${tid}" -q; then
     echo "Test suite failed."
     run_e2engine get tse "${tid}"
+    echo "Payment API logs:"
+    docker logs "${PAYMENT_API_NAME}" 2>&1 || true
     exit 1
 fi
 
